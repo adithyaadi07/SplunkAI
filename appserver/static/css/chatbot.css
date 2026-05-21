@@ -1,0 +1,424 @@
+/* ============================================================
+   chatbot.css  —  Splunk AI Chatbot
+   Loaded via dashboard   stylesheet="chatbot.css"
+   ============================================================ */
+
+/* ── Reset / root ── */
+#sai-root *,
+#sai-root *::before,
+#sai-root *::after { box-sizing: border-box; }
+
+#sai-root {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 200px);
+  min-height: 500px;
+  background: #1a1d2b;
+  border-radius: 8px;
+  overflow: hidden;
+  font-family: "Splunk Platform Sans", "Helvetica Neue", Arial, sans-serif;
+  color: #d4d8e8;
+}
+
+/* ── Header ── */
+.sai-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 20px;
+  background: linear-gradient(135deg, #21253a 0%, #2c3254 100%);
+  border-bottom: 1px solid #3a4070;
+  flex-shrink: 0;
+}
+
+.sai-logo {
+  font-size: 28px;
+  line-height: 1;
+}
+
+.sai-header-text { flex: 1; }
+.sai-header-text h1 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: #e8ecff;
+}
+.sai-header-text p {
+  margin: 2px 0 0;
+  font-size: 11px;
+  color: #788098;
+}
+
+.sai-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+#sai-clear-btn {
+  background: transparent;
+  border: 1px solid #3d4570;
+  border-radius: 6px;
+  color: #9fa8cc;
+  padding: 6px 12px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+#sai-clear-btn:hover {
+  background: #2c3254;
+  color: #c7d0f8;
+}
+
+.sai-status-dot {
+  width: 10px; height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.sai-status-ok  { background: #65d06e; }
+.sai-status-err { background: #e06060; }
+.sai-status-busy { background: #f0a040; animation: pulse 1s infinite; }
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.4; }
+}
+
+/* ── Suggestion chips ── */
+#sai-suggestions {
+  padding: 16px 20px 8px;
+  flex-shrink: 0;
+}
+.sai-suggestions-label {
+  font-size: 11px;
+  color: #666e90;
+  margin: 0 0 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.sai-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sai-chip {
+  background: #252940;
+  border: 1px solid #3a4070;
+  border-radius: 20px;
+  color: #9fa8cc;
+  font-size: 12px;
+  padding: 5px 14px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+  white-space: nowrap;
+}
+.sai-chip:hover {
+  background: #5c6bc0;
+  border-color: #5c6bc0;
+  color: #fff;
+}
+
+/* ── Message list ── */
+#sai-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  scrollbar-width: thin;
+  scrollbar-color: #3a4070 transparent;
+}
+#sai-messages::-webkit-scrollbar { width: 6px; }
+#sai-messages::-webkit-scrollbar-track { background: transparent; }
+#sai-messages::-webkit-scrollbar-thumb { background: #3a4070; border-radius: 3px; }
+
+/* ── Individual messages ── */
+.sai-msg {
+  display: flex;
+  gap: 10px;
+  max-width: 100%;
+  animation: fadeSlideIn 0.2s ease;
+}
+@keyframes fadeSlideIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.sai-msg-user { flex-direction: row-reverse; }
+
+.sai-avatar {
+  width: 32px; height: 32px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px;
+  flex-shrink: 0;
+}
+.sai-avatar-user      { background: #5c6bc0; }
+.sai-avatar-assistant { background: #2c3254; border: 1px solid #3a4070; }
+.sai-avatar-error     { background: #6e2020; }
+
+.sai-bubble {
+  max-width: 80%;
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 13.5px;
+  line-height: 1.6;
+  word-break: break-word;
+}
+.sai-msg-user .sai-bubble {
+  background: #3f4ab0;
+  border-bottom-right-radius: 4px;
+  color: #e8ecff;
+}
+.sai-msg-assistant .sai-bubble {
+  background: #222538;
+  border: 1px solid #2e3460;
+  border-bottom-left-radius: 4px;
+  color: #d4d8e8;
+}
+.sai-msg-error .sai-bubble {
+  background: #3a1e1e;
+  border: 1px solid #7a2020;
+  color: #f08080;
+}
+
+/* ── Markdown within bubbles ── */
+.sai-bubble h1, .sai-bubble h2, .sai-bubble h3 {
+  margin: 10px 0 4px;
+  color: #c7d0f8;
+}
+.sai-bubble h1 { font-size: 16px; }
+.sai-bubble h2 { font-size: 14px; }
+.sai-bubble h3 { font-size: 13px; }
+.sai-bubble p  { margin: 4px 0; }
+.sai-bubble ul, .sai-bubble ol { padding-left: 18px; margin: 4px 0; }
+.sai-bubble li { margin: 2px 0; }
+.sai-bubble strong { color: #c7d0f8; }
+.sai-bubble em    { color: #a8b4e0; font-style: italic; }
+.sai-bubble a     { color: #7a9df8; text-decoration: none; }
+.sai-bubble a:hover { text-decoration: underline; }
+
+/* ── Code / SPL blocks ── */
+.sai-bubble code {
+  background: #151828;
+  border: 1px solid #2e3460;
+  border-radius: 4px;
+  padding: 1px 5px;
+  font-family: "Splunk Platform Mono", "Fira Code", monospace;
+  font-size: 12px;
+  color: #86e2a0;
+}
+.sai-bubble pre {
+  background: #111420;
+  border: 1px solid #2a2f54;
+  border-radius: 6px;
+  padding: 10px 14px;
+  overflow-x: auto;
+  margin: 8px 0;
+}
+.sai-bubble pre code {
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-size: 12px;
+  white-space: pre;
+}
+
+/* ── SPL query panel ── */
+.sai-spl-panel {
+  margin-top: 10px;
+  border: 1px solid #2d5a4a;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.sai-spl-header {
+  background: #1a3530;
+  padding: 6px 12px;
+  font-size: 11px;
+  color: #65d06e;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  user-select: none;
+}
+.sai-spl-header:hover { background: #1f4038; }
+.sai-spl-header .sai-spl-icon { font-size: 13px; }
+.sai-spl-toggle { margin-left: auto; }
+.sai-spl-body {
+  background: #111a18;
+  padding: 10px 14px;
+  font-family: "Splunk Platform Mono", "Fira Code", monospace;
+  font-size: 12px;
+  color: #86e2a0;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.sai-copy-btn {
+  float: right;
+  background: #1f4038;
+  border: 1px solid #2d5a4a;
+  border-radius: 4px;
+  color: #65d06e;
+  font-size: 11px;
+  padding: 3px 8px;
+  cursor: pointer;
+  margin-left: 6px;
+}
+.sai-copy-btn:hover { background: #265244; }
+
+/* ── Results table ── */
+.sai-results-panel {
+  margin-top: 10px;
+  border: 1px solid #2e3460;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.sai-results-header {
+  background: #1e2240;
+  padding: 6px 12px;
+  font-size: 11px;
+  color: #9fa8cc;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  user-select: none;
+}
+.sai-results-header:hover { background: #252a50; }
+.sai-results-toggle { margin-left: auto; }
+.sai-results-body {
+  overflow-x: auto;
+  max-height: 280px;
+  overflow-y: auto;
+}
+.sai-results-body table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.sai-results-body th {
+  background: #1a1e38;
+  color: #9fa8cc;
+  padding: 6px 10px;
+  text-align: left;
+  position: sticky;
+  top: 0;
+  border-bottom: 1px solid #2e3460;
+  white-space: nowrap;
+}
+.sai-results-body td {
+  padding: 5px 10px;
+  border-bottom: 1px solid #232748;
+  color: #c4cae0;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sai-results-body tr:hover td { background: #1e2240; }
+.sai-results-body tr:last-child td { border-bottom: none; }
+
+.sai-no-results { padding: 12px; color: #788098; font-size: 12px; text-align: center; }
+
+/* ── Typing indicator ── */
+#sai-typing {
+  padding: 4px 20px 0;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-shrink: 0;
+}
+.sai-typing-indicator {
+  display: flex;
+  gap: 4px;
+  padding: 10px 14px;
+  background: #222538;
+  border: 1px solid #2e3460;
+  border-radius: 12px;
+  width: fit-content;
+}
+.sai-typing-indicator span {
+  width: 7px; height: 7px;
+  background: #5c6bc0;
+  border-radius: 50%;
+  animation: blink 1.2s infinite;
+}
+.sai-typing-indicator span:nth-child(2) { animation-delay: 0.2s; }
+.sai-typing-indicator span:nth-child(3) { animation-delay: 0.4s; }
+@keyframes blink {
+  0%, 80%, 100% { transform: scale(0.7); opacity: 0.4; }
+  40%            { transform: scale(1);   opacity: 1;   }
+}
+
+/* ── Input area ── */
+.sai-input-area {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 12px 16px;
+  background: #1e2238;
+  border-top: 1px solid #2e3460;
+  flex-shrink: 0;
+}
+
+#sai-input {
+  flex: 1;
+  background: #141728;
+  border: 1px solid #3a4070;
+  border-radius: 8px;
+  color: #d4d8e8;
+  font-size: 13px;
+  padding: 10px 14px;
+  resize: none;
+  outline: none;
+  font-family: inherit;
+  transition: border-color 0.15s;
+  line-height: 1.5;
+  max-height: 120px;
+}
+#sai-input:focus { border-color: #5c6bc0; }
+#sai-input::placeholder { color: #4a5278; }
+
+#sai-send-btn {
+  background: #5c6bc0;
+  border: none;
+  border-radius: 8px;
+  color: #fff;
+  font-size: 18px;
+  width: 42px; height: 42px;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+  transition: background 0.15s, transform 0.1s;
+}
+#sai-send-btn:hover   { background: #7280d8; }
+#sai-send-btn:active  { transform: scale(0.93); }
+#sai-send-btn:disabled { background: #2c3254; cursor: not-allowed; }
+
+/* ── Footer ── */
+.sai-footer {
+  text-align: center;
+  font-size: 10px;
+  color: #4a5278;
+  padding: 4px 0 8px;
+  flex-shrink: 0;
+  background: #1e2238;
+}
+.sai-footer kbd {
+  background: #2c3254;
+  border: 1px solid #3a4070;
+  border-radius: 3px;
+  padding: 1px 4px;
+  font-size: 9px;
+}
+
+/* ── Timestamp ── */
+.sai-msg-meta {
+  font-size: 10px;
+  color: #4a5278;
+  margin-top: 4px;
+  text-align: right;
+}
+.sai-msg-user .sai-msg-meta { text-align: left; }

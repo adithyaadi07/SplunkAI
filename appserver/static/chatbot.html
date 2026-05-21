@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Splunk AI Chatbot</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;width:100%;background:#1a1d2b;font-family:"Helvetica Neue",Arial,sans-serif;color:#d4d8e8;overflow:hidden}
+#app{display:flex;flex-direction:column;height:100vh}
+.sai-header{display:flex;align-items:center;gap:12px;padding:12px 20px;background:linear-gradient(135deg,#21253a,#2c3254);border-bottom:1px solid #3a4070;flex-shrink:0}
+.sai-logo{font-size:26px}
+.sai-header-text{flex:1}
+.sai-header-text h1{font-size:17px;font-weight:600;color:#e8ecff}
+.sai-header-text p{font-size:11px;color:#788098;margin-top:2px}
+.sai-header-actions{display:flex;align-items:center;gap:10px}
+#clear-btn{background:transparent;border:1px solid #3d4570;border-radius:6px;color:#9fa8cc;padding:5px 12px;font-size:12px;cursor:pointer}
+#clear-btn:hover{background:#2c3254;color:#c7d0f8}
+.dot{width:10px;height:10px;border-radius:50%;background:#65d06e;display:inline-block;flex-shrink:0}
+.dot.err{background:#e06060}
+.dot.busy{background:#f0a040;animation:pulse 1s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+#suggestions{padding:12px 20px 6px;flex-shrink:0}
+#suggestions p{font-size:11px;color:#666e90;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px}
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chip{background:#252940;border:1px solid #3a4070;border-radius:20px;color:#9fa8cc;font-size:12px;padding:5px 13px;cursor:pointer;white-space:nowrap}
+.chip:hover{background:#5c6bc0;border-color:#5c6bc0;color:#fff}
+#messages{flex:1;overflow-y:auto;padding:14px 20px;display:flex;flex-direction:column;gap:12px;scrollbar-width:thin;scrollbar-color:#3a4070 transparent}
+#messages::-webkit-scrollbar{width:6px}
+#messages::-webkit-scrollbar-thumb{background:#3a4070;border-radius:3px}
+.msg{display:flex;gap:10px;animation:fadeIn .2s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+.msg.user{flex-direction:row-reverse}
+.avatar{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0}
+.avatar.u{background:#5c6bc0}
+.avatar.a{background:#2c3254;border:1px solid #3a4070}
+.avatar.e{background:#6e2020}
+.bubble{max-width:80%;padding:9px 13px;border-radius:12px;font-size:13px;line-height:1.6;word-break:break-word}
+.msg.user .bubble{background:#3f4ab0;border-bottom-right-radius:4px;color:#e8ecff}
+.msg.assistant .bubble{background:#222538;border:1px solid #2e3460;border-bottom-left-radius:4px}
+.msg.error .bubble{background:#3a1e1e;border:1px solid #7a2020;color:#f08080}
+.bubble h1,.bubble h2,.bubble h3{color:#c7d0f8;margin:8px 0 4px}
+.bubble h1{font-size:15px}.bubble h2{font-size:13px}.bubble h3{font-size:12px}
+.bubble p{margin:3px 0}
+.bubble ul,.bubble ol{padding-left:18px;margin:3px 0}
+.bubble code{background:#151828;border:1px solid #2e3460;border-radius:3px;padding:1px 5px;font-size:12px;color:#86e2a0;font-family:monospace}
+.bubble pre{background:#111420;border:1px solid #2a2f54;border-radius:6px;padding:9px 13px;overflow-x:auto;margin:6px 0}
+.bubble pre code{background:transparent;border:none;padding:0;white-space:pre}
+.bubble strong{color:#c7d0f8}
+.bubble a{color:#7a9df8}
+.meta{font-size:10px;color:#4a5278;margin-top:3px}
+.msg.user .meta{text-align:left}.msg.assistant .meta{text-align:right}
+.spl-panel{margin-top:8px;border:1px solid #2d5a4a;border-radius:8px;overflow:hidden}
+.spl-head{background:#1a3530;padding:5px 11px;font-size:11px;color:#65d06e;display:flex;align-items:center;gap:6px;cursor:pointer;user-select:none}
+.spl-head:hover{background:#1f4038}
+.spl-body{background:#111a18;padding:9px 13px;font-family:monospace;font-size:12px;color:#86e2a0;white-space:pre-wrap;word-break:break-all}
+.copy-btn{margin-left:auto;background:#1f4038;border:1px solid #2d5a4a;border-radius:4px;color:#65d06e;font-size:11px;padding:2px 7px;cursor:pointer}
+.res-panel{margin-top:8px;border:1px solid #2e3460;border-radius:8px;overflow:hidden}
+.res-head{background:#1e2240;padding:5px 11px;font-size:11px;color:#9fa8cc;display:flex;align-items:center;gap:6px;cursor:pointer;user-select:none}
+.res-head:hover{background:#252a50}
+.res-body{overflow:auto;max-height:260px}
+.res-body table{width:100%;border-collapse:collapse;font-size:12px}
+.res-body th{background:#1a1e38;color:#9fa8cc;padding:5px 9px;text-align:left;position:sticky;top:0;border-bottom:1px solid #2e3460;white-space:nowrap}
+.res-body td{padding:4px 9px;border-bottom:1px solid #232748;color:#c4cae0;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.res-body tr:hover td{background:#1e2240}
+.no-res{padding:10px;color:#788098;font-size:12px;text-align:center}
+#typing{padding:2px 20px 0;display:flex;flex-shrink:0;display:none}
+.typing-dots{display:flex;gap:4px;padding:9px 13px;background:#222538;border:1px solid #2e3460;border-radius:12px}
+.typing-dots span{width:7px;height:7px;background:#5c6bc0;border-radius:50%;animation:blink 1.2s infinite}
+.typing-dots span:nth-child(2){animation-delay:.2s}
+.typing-dots span:nth-child(3){animation-delay:.4s}
+@keyframes blink{0%,80%,100%{transform:scale(.7);opacity:.4}40%{transform:scale(1);opacity:1}}
+.input-area{display:flex;align-items:flex-end;gap:8px;padding:10px 16px;background:#1e2238;border-top:1px solid #2e3460;flex-shrink:0}
+#inp{flex:1;background:#141728;border:1px solid #3a4070;border-radius:8px;color:#d4d8e8;font-size:13px;padding:9px 13px;resize:none;outline:none;font-family:inherit;line-height:1.5;max-height:110px;transition:border-color .15s}
+#inp:focus{border-color:#5c6bc0}
+#inp::placeholder{color:#4a5278}
+#send-btn{background:#5c6bc0;border:none;border-radius:8px;color:#fff;font-size:18px;width:40px;height:40px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:background .15s}
+#send-btn:hover{background:#7280d8}
+#send-btn:disabled{background:#2c3254;cursor:not-allowed}
+.footer{text-align:center;font-size:10px;color:#4a5278;padding:3px 0 7px;background:#1e2238;flex-shrink:0}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="sai-header">
+    <span class="sai-logo">&#x1F916;</span>
+    <div class="sai-header-text">
+      <h1>Splunk AI Assistant</h1>
+      <p>Powered by Azure OpenAI &amp; Splunk Search</p>
+    </div>
+    <div class="sai-header-actions">
+      <button id="clear-btn">&#x1F5D1; New Chat</button>
+      <span class="dot" id="status-dot" title="Connecting..."></span>
+    </div>
+  </div>
+
+  <div id="suggestions">
+    <p>Try asking&hellip;</p>
+    <div class="chips">
+      <button class="chip" data-msg="Show me the top 10 error events in the last 24 hours">Top errors (24h)</button>
+      <button class="chip" data-msg="How many events per sourcetype in the last hour?">Events by sourcetype</button>
+      <button class="chip" data-msg="List failed login attempts in the last 7 days grouped by user">Failed logins</button>
+      <button class="chip" data-msg="What indexes are available and how many events are in each?">Available indexes</button>
+      <button class="chip" data-msg="Show network traffic volume over the last 6 hours as a time chart">Traffic trend</button>
+      <button class="chip" data-msg="Create a report of HTTP 5xx errors by host in the last 24 hours">HTTP 5xx errors</button>
+    </div>
+  </div>
+
+  <div id="messages"></div>
+
+  <div id="typing"><div class="typing-dots"><span></span><span></span><span></span></div></div>
+
+  <div class="input-area">
+    <textarea id="inp" rows="2" placeholder="Ask anything about your Splunk data…" maxlength="4000"></textarea>
+    <button id="send-btn">&#x27A4;</button>
+  </div>
+  <div class="footer">Ctrl+Enter to send &nbsp;&bull;&nbsp; Results fetched live from Splunk</div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ── Config ── */
+  var APP = 'splunk_chatbot';
+
+  /* Detect the Splunk locale from the parent frame or current URL.
+     /en-US/app/..., /en-GB/app/... etc. Falls back to en-US.       */
+  function getSplunkLocale() {
+    try {
+      var p = window.parent !== window ? window.parent.location.pathname : window.location.pathname;
+      var m = p.match(/^\/([\w-]+)\//);
+      if (m) return m[1];
+    } catch (e) {}
+    return 'en-US';
+  }
+
+  var LOCALE = getSplunkLocale();
+  /* /LOCALE/splunkd/ is Splunk Web's built-in reverse proxy to port 8089.
+     It forwards requests with the current session token automatically.
+     This is same-origin (port 8000), so no CORS or proxy issues.    */
+  var CHAT = '/' + LOCALE + '/splunkd/services/chatbot_chat';
+  var HLTH = '/' + LOCALE + '/splunkd/services/chatbot_health';
+
+  /* ── State ── */
+  var history   = [];
+  var sessionId = 'sai_' + Date.now();
+  var thinking  = false;
+
+  /* ── DOM ── */
+  var $msgs   = document.getElementById('messages');
+  var $inp    = document.getElementById('inp');
+  var $send   = document.getElementById('send-btn');
+  var $typing = document.getElementById('typing');
+  var $dot    = document.getElementById('status-dot');
+  var $sugg   = document.getElementById('suggestions');
+
+  /* ── Events ── */
+  document.getElementById('clear-btn').addEventListener('click', onClear);
+  $send.addEventListener('click', onSend);
+  $inp.addEventListener('keydown', function (e) {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); onSend(); }
+  });
+  $inp.addEventListener('input', function () {
+    this.style.height = 'auto';
+    this.style.height = Math.min(this.scrollHeight, 110) + 'px';
+  });
+  document.querySelectorAll('.chip').forEach(function (c) {
+    c.addEventListener('click', function () { $inp.value = this.dataset.msg; onSend(); });
+  });
+
+  /* ── Health check ── */
+  splunkReq('GET', HLTH, null, function (ok) {
+    $dot.title = ok ? 'Connected' : 'Backend error';
+    if (!ok) $dot.classList.add('err');
+  });
+
+  /* ── Core functions ── */
+  function onSend() {
+    if (thinking) return;
+    var msg = $inp.value.trim();
+    if (!msg) return;
+    $sugg.style.display = 'none';
+    addMsg('user', msg);
+    $inp.value = '';
+    $inp.style.height = 'auto';
+    setThinking(true);
+
+    var body = JSON.stringify({
+      message:              msg,
+      session_id:           sessionId,
+      conversation_history: history.slice(-20)
+    });
+
+    splunkReq('POST', CHAT, body, function (ok, data, status, raw) {
+      setThinking(false);
+      if (!ok || !data) {
+        var hint = status === 401 ? 'HTTP 401 — session expired. Please <a href="/en-US/account/login" target="_blank">log in again</a> then refresh this page.'
+                 : status === 403 ? 'HTTP 403 — CSRF check failed. Please open the chatbot from within Splunk Web at <a href="/app/splunk_chatbot/chatbot">app/splunk_chatbot/chatbot</a> instead of using the direct static URL.'
+                 : status === 404 ? 'HTTP 404 — REST endpoint not found. Restart Splunk: Settings → Server Controls.'
+                 : status === 500 ? 'HTTP 500 — Python error in handler. Check splunkd.log.'
+                 : 'HTTP ' + (status||'?') + ' error. Check browser console (F12) for details.';
+        addError(hint);
+        return;
+      }
+      if (data.error)   { addError(data.error); return; }
+      history.push({ role: 'user',      content: msg });
+      history.push({ role: 'assistant', content: data.response || '' });
+      addAssistant(data);
+    });
+  }
+
+  function onClear() {
+    history = [];
+    $msgs.innerHTML = '';
+    $sugg.style.display = '';
+    $inp.focus();
+  }
+
+  /* ── Splunk CSRF token ── */
+  function getSplunkCSRF() {
+    /* Cookie name is splunkweb_csrf_token_<port> */
+    var m = document.cookie.match(/splunkweb_csrf_token_(\d+)=([^;]+)/);
+    return m ? decodeURIComponent(m[2]) : '';
+  }
+
+  /* ── Splunk API via /LOCALE/splunkd/ reverse proxy (same-origin port 8000) ── */
+  function splunkReq(method, path, body, cb) {
+    var xhr = new XMLHttpRequest();
+    xhr.open(method, path, true);
+    xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+    var csrf = getSplunkCSRF();
+    if (csrf) xhr.setRequestHeader('X-Splunk-Form-Key', csrf);
+    if (body) xhr.setRequestHeader('Content-Type', 'application/json');
+    xhr.onreadystatechange = function () {
+      if (xhr.readyState !== 4) return;
+      if (xhr.status === 200 || xhr.status === 201) {
+        try { cb(true, JSON.parse(xhr.responseText)); } catch (_) { cb(true, null); }
+      } else {
+        console.error('[SAI] HTTP ' + xhr.status + ' ' + path);
+        console.error('[SAI] body:', xhr.responseText.slice(0, 600));
+        cb(false, null, xhr.status, xhr.responseText);
+      }
+    };
+    xhr.onerror = function () {
+      console.error('[SAI] Network error on', path);
+      cb(false, null, 0, 'Network error');
+    };
+    xhr.send(body || null);
+  }
+
+  /* ── Message rendering ── */
+  function addMsg(role, text) {
+    var div = document.createElement('div');
+    div.className = 'msg ' + role;
+    var icon = role === 'user' ? '&#x1F464;' : '&#x1F916;';
+    var avCls = role === 'user' ? 'u' : 'a';
+    var bubble = document.createElement('div');
+    bubble.className = 'bubble';
+    if (role === 'user') { bubble.textContent = text; }
+    else                  { bubble.innerHTML   = md(text); }
+    var meta = document.createElement('div');
+    meta.className = 'meta';
+    meta.textContent = fmtTime();
+    var wrap = document.createElement('div');
+    wrap.appendChild(bubble);
+    wrap.appendChild(meta);
+    div.innerHTML = '<div class="avatar ' + avCls + '">' + icon + '</div>';
+    div.appendChild(wrap);
+    $msgs.appendChild(div);
+    scrollBottom();
+    return div;
+  }
+
+  function addAssistant(data) {
+    var div = document.createElement('div');
+    div.className = 'msg assistant';
+    var wrap = document.createElement('div');
+    if (data.response) {
+      var b = document.createElement('div'); b.className = 'bubble'; b.innerHTML = md(data.response); wrap.appendChild(b);
+    }
+    if (data.spl_query) wrap.appendChild(splPanel(data.spl_query));
+    if (data.has_data && data.search_results) wrap.appendChild(resPanel(data.search_results));
+    var meta = document.createElement('div'); meta.className='meta'; meta.textContent=fmtTime(); wrap.appendChild(meta);
+    div.innerHTML = '<div class="avatar a">&#x1F916;</div>';
+    div.appendChild(wrap);
+    $msgs.appendChild(div);
+    scrollBottom();
+  }
+
+  function addError(text) {
+    var div = document.createElement('div');
+    div.className = 'msg error';
+    div.innerHTML = '<div class="avatar e">&#x26A0;</div><div class="bubble">' + esc(text) + '</div>';
+    $msgs.appendChild(div);
+    scrollBottom();
+  }
+
+  /* ── SPL panel ── */
+  function splPanel(q) {
+    var wrap = document.createElement('div'); wrap.className = 'spl-panel';
+    var head = document.createElement('div'); head.className = 'spl-head';
+    var body = document.createElement('div'); body.className = 'spl-body'; body.textContent = q;
+    var cpBtn = document.createElement('button'); cpBtn.className = 'copy-btn'; cpBtn.textContent = 'Copy';
+    cpBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      navigator.clipboard ? navigator.clipboard.writeText(q).then(function(){cpBtn.textContent='Copied!';setTimeout(function(){cpBtn.textContent='Copy';},1500)}) : (cpBtn.textContent='Copied!');
+    });
+    var tog = document.createElement('span'); tog.style.marginLeft='auto'; tog.innerHTML='&#x25B2;';
+    var collapsed = false;
+    head.innerHTML = '<span>&#x1F50D; SPL Query</span>';
+    head.appendChild(cpBtn); head.appendChild(tog);
+    head.addEventListener('click', function () {
+      collapsed = !collapsed; body.style.display = collapsed ? 'none' : ''; tog.innerHTML = collapsed ? '&#x25BC;' : '&#x25B2;';
+    });
+    wrap.appendChild(head); wrap.appendChild(body);
+    return wrap;
+  }
+
+  /* ── Results panel ── */
+  function resPanel(sr) {
+    var rows = sr.results || [], count = sr.result_count || rows.length, total = sr.total_event_count || count;
+    var wrap = document.createElement('div'); wrap.className = 'res-panel';
+    var head = document.createElement('div'); head.className = 'res-head';
+    var bw   = document.createElement('div'); bw.className   = 'res-body';
+    var label = '&#x1F4CA; ' + count + ' result' + (count!==1?'s':'') + (total>count?' of '+total:'');
+    var tog = document.createElement('span'); tog.style.marginLeft='auto'; tog.innerHTML='&#x25B2;';
+    var collapsed = false;
+    head.innerHTML = label; head.appendChild(tog);
+    head.addEventListener('click', function () {
+      collapsed=!collapsed; bw.style.display=collapsed?'none':''; tog.innerHTML=collapsed?'&#x25BC;':'&#x25B2;';
+    });
+    if (!rows.length) { bw.innerHTML='<div class="no-res">No results returned.</div>'; }
+    else {
+      var cols=[],seen={};
+      rows.forEach(function(r){Object.keys(r).forEach(function(k){if(!seen[k]){seen[k]=1;cols.push(k);}});});
+      var t=document.createElement('table');
+      var th=document.createElement('tr');
+      cols.forEach(function(c){var td=document.createElement('th');td.textContent=c;th.appendChild(td);});
+      t.appendChild(document.createElement('thead')).appendChild(th);
+      var tb=document.createElement('tbody');
+      rows.forEach(function(r){
+        var tr=document.createElement('tr');
+        cols.forEach(function(c){var td=document.createElement('td');var v=r[c]!=null?String(r[c]):'';td.textContent=v;td.title=v;tr.appendChild(td);});
+        tb.appendChild(tr);
+      });
+      t.appendChild(tb); bw.appendChild(t);
+    }
+    wrap.appendChild(head); wrap.appendChild(bw);
+    return wrap;
+  }
+
+  /* ── Markdown renderer (XSS-safe) ── */
+  function md(t) {
+    if (!t) return '';
+    var s = esc(t);
+    s = s.replace(/```[\w]*\n?([\s\S]*?)```/g, function(_,c){return '<pre><code>'+c.trim()+'</code></pre>';});
+    s = s.replace(/`([^`]+)`/g,'<code>$1</code>');
+    s = s.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>');
+    s = s.replace(/\*([^*\n]+)\*/g,'<em>$1</em>');
+    s = s.replace(/^### (.+)$/gm,'<h3>$1</h3>').replace(/^## (.+)$/gm,'<h2>$1</h2>').replace(/^# (.+)$/gm,'<h1>$1</h1>');
+    s = s.replace(/^[-*] (.+)$/gm,'<li>$1</li>').replace(/(<li>.*<\/li>(\n|$))+/g,function(m){return '<ul>'+m+'</ul>';});
+    s = s.split(/\n{2,}/).map(function(b){b=b.trim();if(!b||/^<(h[1-6]|ul|ol|li|pre|hr)/.test(b))return b;return '<p>'+b.replace(/\n/g,'<br>')+'</p>';}).join('');
+    return s;
+  }
+
+  /* ── Helpers ── */
+  function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+  function fmtTime() { return new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}); }
+  function scrollBottom() { $msgs.scrollTop = $msgs.scrollHeight; }
+  function setThinking(v) {
+    thinking=v; $send.disabled=v; $typing.style.display=v?'flex':'none';
+    $dot.classList.toggle('busy',v); if(!v){$dot.classList.remove('err');}
+    if(v) scrollBottom();
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+<dashboard version="1.1" script="js/chatbot_loader.js" stylesheet="css/chatbot.css">
+  <label>Splunk AI Chatbot</label>
+  <row>
+    <panel>
+      <html>
+        <div id="sai-root" style="width:100%;height:calc(100vh - 130px);min-height:580px;"></div>
+      </html>
+    </panel>
+  </row>
+</dashboard>
