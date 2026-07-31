@@ -1,0 +1,100 @@
+{
+  "skills": [
+    {
+      "name": "BBM1",
+      "aliases": ["bbm1", "bbm 1", "metric 1"],
+      "description": "Example BBM metric skill. Replace field names and query templates with your real BBM1 logic.",
+      "field_hints": ["Project", "MetricName", "MetricValue"],
+      "rules": [
+        "Use only fields that exist in the selected index.",
+        "If the project field/value is missing from the user request, inspect available project values before filtering.",
+        "Prefer aggregation queries first, then detailed tables when the user asks for records."
+      ],
+      "placeholders": {
+        "index": "Selected Splunk index name",
+        "project": "Project identifier or project name if present in the user request",
+        "earliest": "Earliest time bound",
+        "latest": "Latest time bound",
+        "limit": "Row limit"
+      },
+      "query_templates": [
+        "index={{index}} earliest={{earliest}} MetricName=\"BBM1\" | stats count avg(MetricValue) as avg_value by Project | head {{limit}}",
+        "index={{index}} earliest={{earliest}} Project=\"{{project}}\" MetricName=\"BBM1\" | table _time Project MetricName MetricValue | head {{limit}}"
+      ]
+    },
+    {
+      "name": "BBM2",
+      "aliases": ["bbm2", "bbm 2", "metric 2"],
+      "description": "Example BBM metric skill for a second metric definition.",
+      "field_hints": ["Project", "MetricName", "MetricValue"],
+      "rules": [
+        "Prefer the skill templates when the user explicitly asks for BBM2.",
+        "When the requested filter value is unclear, discover top values before applying a restrictive filter."
+      ],
+      "placeholders": {
+        "index": "Selected Splunk index name",
+        "project": "Project identifier or project name if present in the user request",
+        "earliest": "Earliest time bound",
+        "latest": "Latest time bound",
+        "limit": "Row limit"
+      },
+      "query_templates": [
+        "index={{index}} earliest={{earliest}} MetricName=\"BBM2\" | stats count min(MetricValue) as min_value max(MetricValue) as max_value by Project | head {{limit}}"
+      ]
+    },
+    {
+      "name": "BBM3",
+      "aliases": ["bbm3", "bbm 3", "metric 3", "bbm metric 3"],
+      "description": "BBM Metric 3 requirement validation ratio by module and test group, combining RM/QM/link datasets.",
+      "strict_mode": true,
+      "required_placeholders": ["index"],
+      "default_placeholders": {
+        "rm_host": "pssu_nox3_si_rm",
+        "qm_host": "pssu_nox3_si_qm",
+        "module_ids": "1077515, 1236161",
+        "platform": "EGS-NX SI PC 12 V",
+        "validation_tag": "Validation",
+        "earliest": "0",
+        "latest": "now",
+        "limit": "200"
+      },
+      "locked_placeholders": ["rm_host", "qm_host", "module_ids", "platform", "validation_tag"],
+      "field_hints": [
+        "ModuleID",
+        "Platform",
+        "ReqType",
+        "Status",
+        "Acceptance",
+        "Category",
+        "System Module_Requirement_URL",
+        "LinkStart_URL",
+        "LinkEnd_URL",
+        "Verdict",
+        "Test Level"
+      ],
+      "rules": [
+        "Use selected index and discovered fields only; never invent field names.",
+        "This metric is a company standard and must not be changed.",
+        "If module ids or platform are missing, ask follow-up questions before strict metric calculation.",
+        "Apply explicit earliest/latest bounds for all large searches and joins.",
+        "When user asks exploratory questions, first discover candidate values (ModuleID, Platform, Status) and ask user to choose.",
+        "Preserve denominator semantics and avoid overwriting total fields during addtotals."
+      ],
+      "placeholders": {
+        "index": "Selected Splunk index",
+        "earliest": "Earliest time bound",
+        "latest": "Latest time bound",
+        "rm_host": "RM host (for system module and external link data)",
+        "qm_host": "QM host (for validated-by and test result data)",
+        "platform": "Platform filter value",
+        "module_ids": "Comma-separated module ids, e.g. 1077515, 1236161",
+        "validation_tag": "Tag string used for validation indicator",
+        "limit": "Output row limit"
+      },
+      "query_templates": [
+        "index=\"ps_su_nox3_si\" host=\"pssu_nox3_si_rm\" source=\"*\\\\System Module\\\\System Module_*\" ModuleID IN (1077515 1236161) | makemv delim=\", \" Platform | makemv delim=\", \" Category | makemv delim=\", \" Tags | eval aa=if(like(Tags,\"%Validation%\"),1,0) | search Platform IN (\"EGS-NX SI PC 12 V\") | rename ReqType as req_type, Status as status, Acceptance as acceptance, Category as category, \"Stakeholder Confirmation\" as stakeholder_confirmation, Platform as platform, \"Deviation Details\" as deviation_details, \"Cust. Project\" as customer_project, \"System Module_RequirementID\" as req_id, \"System Module_Requirement_URL\" as req_url, Tags as tags, \"Test Level\" as Test_Level | fillnull value=\"NULL\" deviation_details status acceptance category stakeholder_confirmation platform customer_project tags | join max=0 type=left req_url [ search index=\"ps_su_nox3_si\" host=\"pssu_nox3_si_qm\" LinkName=\"Validated By\" | rename LinkEnd_URL as tc_url, LinkStart_URL as req_url ] | join max=0 type=left req_url [ search index=\"ps_su_nox3_si\" host=\"pssu_nox3_si_rm\" source=\"*\\\\DNG_Links\\\\*DOORS External_*\" LinkName=\"External Link To\" | rename LinkEnd_URL as ext_req_url, LinkStart_URL as req_url ] | join max=0 type=left tc_url [| search(index=\"ps_su_nox3_si\" host=\"pssu_nox3_si_qm\" source=\"*\\\\TestPlan\\\\TestCaseResult_*.csv\" ) | replace \"com.ibm.rqm.execution.common.state.perm_failed\" with \"com.ibm.rqm.execution.common.state.failed_accepted\" in Verdict | lookup lookup_std_nox3_si_rqm_tc.csv TestCaseRestURL OUTPUT TestCaseURL | eval epoch_time=strptime(EndDate, \"%Y-%m-%dT%H:%M:%S.%3NZ\") | eval epoch_time=if(CreationDate!=\"null\" AND EndDate=\"null\",\"0\",epoch_time) | eval readable_time=strftime(epoch_time, \"%Y-%m-%d %H:%M:%S\") | eventstats max(readable_time) as LatestExecutionDate by TestCaseID | where readable_time = LatestExecutionDate | rename TestCaseURL as tc_url] | join max=0 type=left req_url [| inputlookup lookup_std_nox3_si_rqm__satisfiedby_tc.csv | fields req_url Req_TestStatus1] | fillnull value=\"NULL\" SCU_TC_URL ext_req_url | dedup req_url | join max=0 ModuleID [| inputlookup NOX-SI_Modulename.csv ] | fillnull value=\"NULL\" TestCaseRestURL1,Verdict1 ,Verdict | fillnull value=-1 TCRID,ExecutionDate | eventstats count(eval(TestCaseID != \"\")) as Number_of_TCs, count(eval(Verdict=\"com.ibm.rqm.execution.common.state.passed\" OR Verdict=\"com.ibm.rqm.execution.common.state.failed_accepted\")) as Number_Of_Passed_TCs,count(eval(Verdict != \"com.ibm.rqm.execution.common.state.passed\")) As \"Number_Of_Failed_TC\" by req_id | dedup req_url | eval Req_TestStatus=if(((Number_of_TCs > 0) AND (Number_of_TCs == Number_Of_Passed_TCs)),\"PASSED\",\"FAILED\") | dedup req_url | eval Levels = if(match(Test_Level,\"(?i)SCU\"), \"SCU\", \"Non-SCU\") | eval test_group=case(ModuleID=1077515 AND (like(Test_Level,\"Sys%\") OR Test_Level IN (\"Probe Val\",\"Test by Review\")), \"SYS\",ModuleID=1077515, \"NON_SYS\",ModuleID=1236161 AND (like(Test_Level,\"SCU%\") OR Test_Level IN (\"Probe Val\",\"Test by Review\")), \"SCU\",ModuleID=1236161, \"NON_SCU\") | eval Num1 = if(((req_type == \"System Requirement\") AND in(status,\"agreed\",\"assumption\") AND (category != \"non technical\") ) AND ((test_group = \"SYS\" AND (Req_TestStatus == \"PASSED\") OR ((ext_req_url != \"\") AND (aa == 1))) OR (test_group = \"NON_SYS\" AND (Req_TestStatus1 == \"PASSED\"))),1,0) | eval Num2 = if(((req_type == \"System Requirement\") AND in(status,\"agreed\",\"assumption\") AND (category != \"non technical\") ) AND ((test_group = \"SCU\" AND (Req_TestStatus == \"PASSED\") OR ((ext_req_url != \"\") AND (aa == 1))) OR (test_group = \"NON_SCU\" AND (Req_TestStatus1 == \"PASSED\"))),1,0) | eval Den = if( (req_type == \"System Requirement\") AND in(status,\"agreed\",\"assumption\") AND (category != \"non technical\") , 1, 0) | eval Num=Num1+Num2 | rename Levels as \"Test_Group\" | stats sum(Num) AS Absolute, sum(Den) AS Total BY ModuleID ModuleName \"Test_Group\" | eval Diff = Total - Absolute | eval \"Ratio%\" = if(Total>0, round((Absolute/Total)*100,2), 0) | addtotals row=f col=t labelfield=ModuleName label=\"Total\" Absolute Total",
+        "index={{index}} earliest={{earliest}} latest={{latest}} host=\"{{rm_host}}\" source=\"*\\\\System Module\\\\System Module_*\" | stats count by ModuleID Platform Status Category | sort - count | head {{limit}}"
+      ]
+    }
+  ]
+}

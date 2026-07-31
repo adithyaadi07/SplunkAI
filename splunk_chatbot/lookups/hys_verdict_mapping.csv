@@ -1,0 +1,11 @@
+verdict,normalized_verdict,verdict_label,is_pass
+com.ibm.rqm.execution.common.state.passed,passed,Passed,1
+com.ibm.rqm.execution.common.state.failed,failed,Failed,0
+com.ibm.rqm.execution.common.state.blocked,blocked,Blocked,0
+com.ibm.rqm.execution.common.state.incomplete,incomplete,Incomplete,0
+com.ibm.rqm.execution.common.state.error,error,Error,0
+Passed,passed,Passed,1
+Failed,failed,Failed,0
+Blocked,blocked,Blocked,0
+Incomplete,incomplete,Incomplete,0
+Error,error,Error,0

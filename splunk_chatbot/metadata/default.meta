@@ -1,0 +1,11 @@
+[]
+access = read : [ * ], write : [ admin ]
+
+[transforms]
+access = read : [ * ], write : [ admin ]
+
+[lookups]
+access = read : [ * ], write : [ admin ]
+
+[collections/chat_sessions]
+access = read : [ * ], write : [ * ]

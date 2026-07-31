@@ -1,0 +1,7 @@
+status,normalized_status,status_label
+agreed,approved,Approved
+rejected,rejected,Rejected
+new,new,New
+obsolete,obsolete,Obsolete
+deleted,deleted,Deleted
+draft,draft,Draft

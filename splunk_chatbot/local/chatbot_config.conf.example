@@ -1,0 +1,44 @@
+# ─────────────────────────────────────────────────────────────
+# local/chatbot_config.conf.example
+#
+# Copy this file to chatbot_config.conf and fill in your credentials.
+# The chatbot_config.conf file is gitignored for security.
+# ─────────────────────────────────────────────────────────────
+
+[azure_openai]
+# Azure OpenAI endpoint
+azure_endpoint   = https://aoai-farm.bosch-temp.com/api
+# GPT-4o-mini deployment
+azure_deployment = askbosch-prod-farm-openai-gpt-4o-mini-2024-07-18
+# API version
+api_version      = 2024-08-01-preview
+# Response limits
+max_tokens       = 2500
+temperature      = 0.1
+# API key - REPLACE with your actual key
+api_key          = YOUR_API_KEY_HERE
+# Proxy settings for corporate network (NTLM authentication)
+proxy_host       = rb-proxy-de.bosch.com
+proxy_port       = 8080
+proxy_user       = YOUR_NT_USERNAME
+proxy_password   = YOUR_PASSWORD
+
+[splunk_search]
+# Default time range for searches
+default_time_range = -24h
+# Maximum results returned
+max_results        = 500
+# Search timeout in seconds
+search_timeout     = 60
+
+[features]
+# Enable visualization suggestions
+auto_visualization = true
+# Enable follow-up query suggestions
+follow_up_suggestions = true
+# Maximum follow-ups to show
+max_follow_ups = 3
+# Enable multi-index hints
+multi_index_hints = true
+# Enable data export
+data_export = true

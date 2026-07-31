@@ -1,0 +1,243 @@
+SPLUNK CHATBOT - ONBOARDING GUIDE
+=================================
+
+1) WHAT THIS APP DOES
+---------------------
+This app adds an AI chatbot inside Splunk Web.
+
+A user asks a question in plain English, and the app:
+- Decides whether a Splunk search is needed.
+- Generates SPL query text when needed.
+- Runs the SPL using the current user's Splunk permissions.
+- Sends search results back to Azure OpenAI for analysis.
+- Returns a human-readable response in the chat UI.
+
+The chatbot is hosted inside Splunk and uses Splunk session auth (no separate login page).
+
+
+2) HOW THE REQUEST FLOW WORKS
+-----------------------------
+Main runtime flow used by the current UI:
+1. User opens Splunk dashboard view: chatbot.xml
+2. Dashboard loads appserver/static/js/chatbot_loader.js
+3. Loader injects appserver/static/chatbot.html in an iframe
+4. Frontend calls REST endpoints:
+   - /<locale>/splunkd/__raw/services/chatbot_chat
+   - /<locale>/splunkd/__raw/services/chatbot_health
+   - /<locale>/splunkd/__raw/services/chatbot_indexes
+5. REST handlers in bin/ execute logic:
+   - chatbot_handler.py (main chat endpoint)
+   - chatbot_health.py (health check)
+   - chatbot_indexes.py (index dropdown data)
+6. LLM orchestration happens in bin/azure_openai_client.py
+7. Splunk search execution happens in bin/splunk_helper.py
+
+Note:
+- appserver/controllers/chatbot.py also exists (CherryPy route style), but the current UI in chatbot.html is wired to the __raw/services endpoints above.
+
+
+3) TECH STACK USED
+------------------
+Platform and runtime:
+- Splunk Enterprise app structure
+- Splunkd REST handlers (PersistentServerConnectionApplication)
+- Splunk Web dashboard XML + static frontend
+- Python 3 (Splunk-bundled Python, currently path-targeted to 3.9 in code)
+
+Backend libraries and APIs:
+- splunk.persistconn.application
+- splunklib.client and splunklib.results (Splunk Python SDK modules available in Splunk runtime)
+- requests (from Splunk Python site-packages)
+- Azure OpenAI Chat Completions REST API
+- curl.exe fallback for NTLM corporate proxy auth
+
+Frontend:
+- HTML, CSS, JavaScript
+- Fetch API
+- Chart.js (CDN)
+- marked.js (CDN)
+- Font Awesome (CDN)
+
+Configuration and data:
+- .conf files in default/ and local/
+- KV Store collection: chat_sessions
+- KV transform mapping: chat_sessions
+- Metric rules/templates from default/local bbm_metric_skills.json
+- Field reference CSV: fieldnames.csv
+
+Dependencies declared in requirements.txt:
+- openai>=1.30.0
+- httpx>=0.27.0
+
+Important practical note:
+- Current runtime code calls Azure OpenAI through direct REST requests/curl and does not require the openai SDK to answer chat requests.
+
+
+4) KEY FILES TO KNOW
+--------------------
+Core backend:
+- bin/chatbot_handler.py
+- bin/azure_openai_client.py
+- bin/splunk_helper.py
+- bin/chatbot_health.py
+- bin/chatbot_indexes.py
+
+Frontend and view:
+- appserver/static/chatbot.html
+- appserver/static/js/chatbot_loader.js
+- appserver/static/css/chatbot.css
+- default/data/ui/views/chatbot.xml
+
+Splunk app config:
+- default/restmap.conf
+- default/web.conf
+- default/chatbot_config.conf
+- local/chatbot_config.conf (your overrides)
+- local/chatbot_config.conf.example (template)
+- default/collections.conf
+- default/transforms.conf
+- metadata/default.meta
+
+
+5) PREREQUISITES FOR A NEW USER
+-------------------------------
+You need:
+- A running Splunk Enterprise instance.
+- Admin access to install/restart apps.
+- Network access to your Azure OpenAI endpoint.
+- Azure OpenAI deployment details:
+  - endpoint URL
+  - deployment name
+  - API version
+  - API key
+- If on corporate proxy:
+  - proxy host and port
+  - proxy username/password (or secure storage path)
+
+
+6) STEP-BY-STEP: MAKE THE BOT WORK
+----------------------------------
+Step 1: Install app folder
+- Place this app at:
+  $SPLUNK_HOME/etc/apps/splunk_chatbot
+  On Windows usually:
+  C:\Program Files\Splunk\etc\apps\splunk_chatbot
+
+Step 2: Create local config from template
+- Copy:
+  local/chatbot_config.conf.example
+  to:
+  local/chatbot_config.conf
+
+- Fill these minimum values in [azure_openai]:
+  - azure_endpoint
+  - azure_deployment
+  - api_version
+  - proxy_host/proxy_port/proxy_user/proxy_password (if required)
+
+Step 3: Provide API key securely (recommended)
+Use Splunk credential storage so key is not stored in plaintext.
+
+Example (adjust host/password):
+curl -k -u admin:YOUR_ADMIN_PASSWORD https://localhost:8089/servicesNS/nobody/splunk_chatbot/storage/passwords -d "name=azure_openai_api_key&password=YOUR_KEY&realm=splunk_chatbot"
+
+Fallback behavior:
+- Handler first tries credential store.
+- Then falls back to api_key in chatbot_config.conf.
+
+Step 4: Confirm search settings
+In [splunk_search], verify:
+- max_results
+- search_timeout
+- default_time_range
+
+Step 5: Restart Splunk
+- Restart is required after new app install or restmap/web changes.
+
+Step 6: Open the chatbot UI
+Open:
+https://<your-splunk-host>:8000/en-US/app/splunk_chatbot/chatbot
+
+
+7) FIRST-RUN VALIDATION CHECKLIST
+---------------------------------
+Do these checks in order:
+1. App visible in Splunk launcher as "Splunk AI Chatbot".
+2. Chat page opens and index dropdown appears.
+3. Health indicator in UI shows connected.
+4. Ask simple prompt: "Show recent events".
+5. Response returns with either:
+   - direct answer, or
+   - generated SPL + result summary.
+
+If you get 404 for chatbot endpoints:
+- Restart Splunk and verify default/restmap.conf + default/web.conf loaded.
+
+If health is disconnected:
+- Confirm Splunk auth session is valid.
+- Check browser dev tools for endpoint response codes.
+
+If chat fails with LLM/API errors:
+- Verify endpoint/deployment/api_version.
+- Verify API key in credential store.
+- Verify proxy settings and network path.
+
+If search returns no data:
+- Choose a specific index from dropdown.
+- Expand time range in prompt.
+- Verify your role has read access to that index.
+
+
+8) OPTIONAL CONNECTIVITY TEST SCRIPT
+------------------------------------
+You can run test_connection.py to test Azure OpenAI connection with proxy.
+
+What it does:
+- Reads local/chatbot_config.conf
+- Sends a small prompt via curl with proxy auth
+- Prints success or failure
+
+Run from app root:
+python test_connection.py
+
+If this script fails:
+- Fix proxy/user/password first
+- Re-test before troubleshooting chatbot UI
+
+
+9) SETTINGS A NEW DEVELOPER SHOULD UNDERSTAND
+---------------------------------------------
+- default/ = app defaults (do not edit for environment-specific secrets)
+- local/ = environment overrides (safe place for site-specific config)
+- REST endpoint auth is enabled (requireAuthentication = true)
+- Query execution uses the caller's Splunk session token and permissions
+- Chat history schema is prepared in KV Store (chat_sessions)
+- Skill templates can be extended in bbm_metric_skills.json
+
+
+10) COMMON GOTCHAS IN THIS REPO
+-------------------------------
+- README mentions install_packages scripts, but those scripts are not present in this repository snapshot.
+- requirements.txt lists openai/httpx, but core runtime path currently uses requests/curl-based Azure calls.
+- There are two routing styles present (restmap handlers and CherryPy controller); current UI is wired to restmap endpoints.
+- Some code paths include Windows-specific Splunk Python site-package paths; validate if deploying on Linux.
+
+
+11) QUICK TROUBLESHOOTING COMMAND IDEAS
+---------------------------------------
+- Check Splunk logs for app errors after a failed request.
+- Re-run test_connection.py after any proxy or API setting update.
+- Restart Splunk after changing restmap.conf, web.conf, or handler modules.
+
+
+12) MINIMUM SUCCESS PATH (SHORT VERSION)
+-----------------------------------------
+If you only want the shortest path:
+1. Install app in etc/apps.
+2. Create local/chatbot_config.conf from example.
+3. Set Azure endpoint/deployment/api_version and proxy values.
+4. Store API key in Splunk credential store.
+5. Restart Splunk.
+6. Open /en-US/app/splunk_chatbot/chatbot and send a test query.
+
+If all six steps pass, the chatbot is operational.
